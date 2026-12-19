@@ -1,0 +1,59 @@
+# Stage 1: llama_3_2_11b_vision on roco. null means no evidence was found; see docs/training.md.
+experiment:
+  stage: 1
+  model: llama_3_2_11b_vision
+  dataset: roco
+model:
+  name: unsloth/llama-3.2-11b-vision-instruct-bnb-4bit
+  revision: null
+prompt:
+  system: null
+  instruction: You are an expert radiographer. Describe accurately what you see in this image.
+lora:
+  r: 16
+  lora_alpha: 16
+  lora_dropout: 0
+  bias: none
+  use_rslora: false
+  target_modules: [q_proj, k_proj, v_proj]
+training:
+  seed: 3407
+  per_device_train_batch_size: null
+  gradient_accumulation_steps: null
+  num_train_epochs: 10
+  warmup_steps: 5
+  learning_rate: 0.0002
+  weight_decay: 0.01
+  optim: adamw_8bit
+  lr_scheduler_type: linear
+  logging_steps: 200
+  save_strategy: epoch
+  save_total_limit: 1
+decoding:
+  max_new_tokens: 128
+  temperature: 1.5
+  min_p: 0.1
+  use_cache: true
+provenance:
+  confirmed:
+    - model.name
+    - lora
+    - training.num_train_epochs
+  inherited:
+    - prompt
+    - training.seed
+    - training.warmup_steps
+    - training.learning_rate
+    - training.weight_decay
+    - training.optim
+    - training.lr_scheduler_type
+    - training.logging_steps
+    - training.save_strategy
+    - training.save_total_limit
+    - decoding
+  unknown:
+    - model.revision
+    - training.per_device_train_batch_size
+    - training.gradient_accumulation_steps
+    - training GPU
+    - image resolution

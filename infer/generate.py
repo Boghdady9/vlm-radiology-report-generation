@@ -1,48 +1,37 @@
-"""Generate reports from local images with a local adapter. No references are read."""
+"""Generate reports from local images with a local adapter. No reference text is read."""
 
-import csv
-import gc
+from functools import partial
+from pathlib import Path
 
-from train.finetune import arguments, config, load_model, manifest, read_image
-
-
-def generate_one(model, processor, image, cfg):
-    messages = [{"role": "user", "content": [
-        {"type": "image"}, {"type": "text", "text": cfg["instruction"]},
-    ]}]
-    prompt = processor.apply_chat_template(messages, add_generation_prompt=True)
-    inputs = processor(image, prompt, add_special_tokens=False, return_tensors="pt").to("cuda")
-    tokens = model.generate(**inputs, **cfg["decoding"])
-    answer = tokens[:, inputs["input_ids"].shape[1]:]
-    return processor.batch_decode(answer, skip_special_tokens=True)[0]
+from vlm_rrg import cli
+from vlm_rrg.config import INFERENCE_SECTIONS
+from vlm_rrg.data import read_manifest
+from vlm_rrg.generation import generate_report, write_reports
+from vlm_rrg.modeling import check_adapter, load_adapter
 
 
-def main():
-    args = arguments(training=False)
-    cfg = config(args.config)
-    rows = manifest(args.manifest, training=False)
+def main(argv=None):
+    parser = cli.base_parser(__doc__)
+    parser.add_argument("--adapter", type=Path, required=True, help="local PEFT adapter directory")
+    args = parser.parse_args(argv)
+    cfg = cli.resolved_config(parser, args, INFERENCE_SECTIONS)
+    rows = read_manifest(args.manifest, training=False)
     if args.check:
-        print(f"Validated {len(rows)} image records. Adapter loading was skipped.")
+        print(f"Validated the configuration and {len(rows)} image records; the adapter was not loaded")
         return
-    if not (args.adapter / "adapter_config.json").is_file():
-        raise ValueError("Expected a local PEFT adapter directory")
     if args.output.exists():
-        raise FileExistsError("Choose a new output file")
-    model, processor = load_model(args.adapter.resolve(), cfg["training"]["seed"])
-    from unsloth import FastVisionModel
+        parser.error("--output already exists")
+    try:
+        check_adapter(args.adapter, cfg["model"]["name"])
+    except ValueError as error:
+        parser.error(str(error))
+    model, processor = load_adapter(args.adapter, cfg["model"], cfg["training"]["seed"])
+
     import torch
 
-    FastVisionModel.for_inference(model)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    with args.output.open("x", newline="", encoding="utf-8") as stream, torch.inference_mode():
-        writer = csv.writer(stream)
-        writer.writerow(["study_id", "report"])
-        for row in rows:
-            with read_image(row) as image:
-                report = generate_one(model, processor, image, cfg)
-            writer.writerow([row["study_id"], report])
-            gc.collect()
-            torch.cuda.empty_cache()
+    generate = partial(generate_report, model, processor, prompt=cfg["prompt"], decoding=cfg["decoding"])
+    with torch.inference_mode():
+        write_reports(rows, generate, args.output)
 
 
 if __name__ == "__main__":
