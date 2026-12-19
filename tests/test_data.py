@@ -32,13 +32,15 @@ class ManifestTest(WorkspaceTest):
         self.assertIn("line 2", str(caught.exception))
 
     def test_unreadable_images_do_not_reveal_their_path(self):
-        (self.dir / "p10001.png").write_text("not an image")
-        path = self.manifest("study_id,image\n1,p10001.png\n")
-        for read in (lambda: read_manifest(path, training=False), lambda: read_image(self.dir / "p10001.png")):
+        patient = "p" + "10001"  # split, so that a traceback quoting this file cannot contain it
+        image = self.dir / f"{patient}.png"
+        image.write_text("not an image")
+        path = self.manifest(f"study_id,image\n1,{image.name}\n")
+        for read in (lambda: read_manifest(path, training=False), lambda: read_image(image)):
             with self.assertRaises(ValueError) as caught:
                 read()
             printed = "".join(traceback.format_exception(caught.exception))
-            self.assertNotIn("p10001", printed.replace('"p10001.png"', ""))  # this test's own source line
+            self.assertNotIn(patient, printed)
 
 
 class MessageTest(WorkspaceTest):

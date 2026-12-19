@@ -15,6 +15,7 @@ def load_model(name, seed, revision=None):
     """Load a base checkpoint in 4-bit NF4 by its exact name.
 
     Unsloth otherwise maps a general model name to a 4-bit variant of its choice.
+    The revision pins the weights only: Unsloth loads the processor without one.
     """
     import torch
     from transformers import set_seed
