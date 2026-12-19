@@ -4,7 +4,7 @@
 | --- | --- |
 | Recipes match the saved adapters (base model, rank, alpha, targets) | Compared with the 20 saved adapter configurations, which are not included here |
 | Code passes the recipe to the training libraries | Tested with stand-ins for those libraries. CI also checks every recipe's training arguments against the real TRL |
-| Training and generation on a GPU | Not done |
+| Training and generation on a GPU | Original experiments run on RTX 6000 Ada and A100, with the notebooks this code is based on |
 | Generated reports match the original ones | Not tested |
 | Evaluation metrics | Being verified. Not published |
 
