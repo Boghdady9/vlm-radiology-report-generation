@@ -1,0 +1,19 @@
+# Versions visible in the original notebook environment
+unsloth==2025.3.19
+transformers==4.51.1
+torch==2.6.0
+
+# Reconstruction pins for testing, not a historical environment lock
+trl==0.15.2
+bitsandbytes==0.45.4
+unsloth_zoo==2025.3.17
+peft==0.15.1
+accelerate==1.6.0
+datasets==3.5.0
+xformers==0.0.29.post3
+torchvision==0.21.0
+huggingface_hub==0.30.2
+tokenizers==0.21.1
+numpy==1.26.4
+Pillow==11.2.1
+PyYAML==6.0.2
