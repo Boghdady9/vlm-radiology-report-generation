@@ -38,6 +38,8 @@ python -m infer.generate --config $RUN/config.yaml --manifest $DATA/test.csv \
   --adapter $RUN/adapter --output $RUN/generated_reports.csv
 ```
 
+The output directory must be outside this repository. If you train on restricted data such as MIMIC-CXR, the adapter, the generated reports and the logs are restricted too. See [data/README.md](data/README.md).
+
 Add `--check` to either command to validate the configuration and images without loading a model.
 
 ## Missing settings

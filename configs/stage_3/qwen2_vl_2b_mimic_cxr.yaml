@@ -33,7 +33,7 @@ decoding:
   max_new_tokens: null
   temperature: null
   min_p: null
-  use_cache: true
+  use_cache: null
 provenance:
   confirmed:
     - model.name
@@ -45,6 +45,9 @@ provenance:
     - training.weight_decay
     - training.optim
     - training.lr_scheduler_type
+    - training.logging_steps
+    - training.save_strategy
+    - training.save_total_limit
   unknown:
     - model.revision
     - training.per_device_train_batch_size

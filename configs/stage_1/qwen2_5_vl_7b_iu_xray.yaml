@@ -40,13 +40,16 @@ provenance:
     - lora
     - training.num_train_epochs
   inherited:
-    - prompt.instruction
+    - prompt
     - training.seed
     - training.warmup_steps
     - training.learning_rate
     - training.weight_decay
     - training.optim
     - training.lr_scheduler_type
+    - training.logging_steps
+    - training.save_strategy
+    - training.save_total_limit
     - decoding
   unknown:
     - model.revision

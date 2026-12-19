@@ -7,7 +7,7 @@ from vlm_rrg import cli
 from vlm_rrg.config import INFERENCE_SECTIONS
 from vlm_rrg.data import read_manifest
 from vlm_rrg.generation import generate_report, write_reports
-from vlm_rrg.modeling import load_model
+from vlm_rrg.modeling import check_adapter, load_adapter
 
 
 def main(argv=None):
@@ -19,16 +19,16 @@ def main(argv=None):
     if args.check:
         print(f"Validated the configuration and {len(rows)} image records; the adapter was not loaded")
         return
-    if not (args.adapter / "adapter_config.json").is_file():
-        parser.error("--adapter must be a local PEFT adapter directory")
     if args.output.exists():
         parser.error("--output already exists")
-    model, processor = load_model(args.adapter.resolve(), cfg["training"]["seed"])
+    try:
+        check_adapter(args.adapter, cfg["model"]["name"])
+    except ValueError as error:
+        parser.error(str(error))
+    model, processor = load_adapter(args.adapter, cfg["model"], cfg["training"]["seed"])
 
     import torch
-    from unsloth import FastVisionModel
 
-    FastVisionModel.for_inference(model)
     generate = partial(generate_report, model, processor, prompt=cfg["prompt"], decoding=cfg["decoding"])
     with torch.inference_mode():
         write_reports(rows, generate, args.output)

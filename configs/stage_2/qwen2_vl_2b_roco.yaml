@@ -40,7 +40,7 @@ provenance:
     - lora
     - training.num_train_epochs
   inherited:
-    - prompt.instruction
+    - prompt
     - training.per_device_train_batch_size
     - training.gradient_accumulation_steps
     - training.seed
@@ -49,6 +49,9 @@ provenance:
     - training.weight_decay
     - training.optim
     - training.lr_scheduler_type
+    - training.logging_steps
+    - training.save_strategy
+    - training.save_total_limit
     - decoding
   unknown:
     - model.revision

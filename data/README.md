@@ -20,7 +20,7 @@ Put two UTF-8 CSV files next to the images, in a private directory outside this 
 
 - Each row is one study with one image.
 - `image` is a PNG or JPEG path relative to the CSV file.
-- The test file has no report column, so reference text can never reach the model.
+- The test file must not have a report column. The loader rejects it, which keeps reference text away from generation.
 - Split by patient before you create the files. The loader cannot detect patient overlap.
 
 ## Splits

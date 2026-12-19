@@ -1,11 +1,12 @@
 import contextlib
 import io
+import json
 from unittest import mock
 
 import yaml
 
 from infer import generate
-from tests.helpers import RECOVERED, STAGE_1, STAGE_3, WorkspaceTest, fake_gpu_stack, fake_model, fake_processor
+from tests.helpers import RECOVERED, ROOT, STAGE_1, STAGE_3, WorkspaceTest, fake_gpu_stack, fake_model, fake_processor
 from train import finetune
 from vlm_rrg.config import load_config
 from vlm_rrg.generation import write_reports
@@ -25,6 +26,10 @@ class PipelineTest(WorkspaceTest):
         with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(self.errors):
             main([str(a) for a in argv])
         return out.getvalue()
+
+    def save_adapter(self, base):
+        (self.dir / "adapter").mkdir()
+        (self.dir / "adapter/adapter_config.json").write_text(json.dumps({"base_model_name_or_path": base}))
 
     def train_args(self, config=RECOVERED):
         return "--config", config, "--manifest", self.train_csv, "--output", self.run_dir
@@ -62,14 +67,19 @@ class PipelineTest(WorkspaceTest):
     def test_model_loading_guards(self):
         with fake_gpu_stack(self.model, self.processor, cuda=False), self.assertRaisesRegex(RuntimeError, "CUDA"):
             load_model("model", 1)
-        with fake_gpu_stack(fake_model("fp4"), self.processor), self.assertRaisesRegex(RuntimeError, "NF4"):
-            load_model("model", 1)
+        for layers in ((), ("fp4",), ("nf4", "fp4")):
+            with self.subTest(layers=layers), fake_gpu_stack(fake_model(layers), self.processor):
+                with self.assertRaisesRegex(RuntimeError, "NF4"):
+                    load_model("model", 1)
 
     def test_generation_decodes_only_new_tokens(self):
-        (self.dir / "adapter").mkdir()
-        (self.dir / "adapter/adapter_config.json").write_text("{}")
-        with fake_gpu_stack(self.model, self.processor):
-            self.call(generate.main, *self.infer_args())
+        self.save_adapter(load_config(RECOVERED)["model"]["name"])
+        with fake_gpu_stack(self.model, self.processor) as stack:
+            self.call(generate.main, *self.infer_args(), "--set", "model.revision=1234567")
+        options = stack.unsloth.FastVisionModel.from_pretrained.call_args.kwargs
+        self.assertEqual(options["revision"], "1234567")
+        stack.peft.PeftModel.from_pretrained.assert_called_once_with(self.model, str(self.dir / "adapter"))
+        stack.unsloth.FastVisionModel.for_inference.assert_called_once_with(self.model)
         self.assertEqual(self.processor.batch_decode.call_args.args[0].tolist(), [[3]])
         options = self.model.generate.call_args.kwargs
         decoding = load_config(RECOVERED)["decoding"]
@@ -102,7 +112,12 @@ class PipelineTest(WorkspaceTest):
             with self.subTest(message=message), self.assertRaises(SystemExit):
                 self.call(main, *argv)
             self.assertIn(message, self.errors.getvalue())
-        (self.dir / "adapter").mkdir()
-        (self.dir / "adapter/adapter_config.json").write_text("{}")
+        self.save_adapter("another/model")
+        with self.assertRaises(SystemExit):
+            self.call(generate.main, *self.infer_args())
+        self.assertIn("trained on 'another/model'", self.errors.getvalue())
+        with self.assertRaises(SystemExit):
+            self.call(finetune.main, *self.train_args()[:-1], ROOT / "my-run", "--check")
+        self.assertIn("outside the repository", self.errors.getvalue())
         with self.assertRaises(SystemExit):
             self.call(generate.main, *self.infer_args("test.csv"))

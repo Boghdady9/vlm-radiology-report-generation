@@ -7,6 +7,7 @@ from PIL import Image
 
 TRAINING_FIELDS = ["study_id", "image", "report"]
 INFERENCE_FIELDS = ["study_id", "image"]
+IMAGE_FORMATS = ("PNG", "JPEG")
 
 
 def _image_path(root, value, line):
@@ -15,17 +16,18 @@ def _image_path(root, value, line):
     if relative.is_absolute() or not target.is_relative_to(root) or not target.is_file():
         raise ValueError(f"Invalid image path on line {line}")
     try:
-        with Image.open(target) as source:
+        with Image.open(target, formats=IMAGE_FORMATS) as source:
             source.verify()
-    except (OSError, SyntaxError) as error:
-        raise ValueError(f"Unreadable image on line {line}") from error
+    except (OSError, SyntaxError):
+        # The original message holds the path, which can contain patient IDs.
+        raise ValueError(f"Unreadable image on line {line}") from None
     return target
 
 
 def read_manifest(path, training):
     """Read one image per study, with paths relative to the manifest directory.
 
-    Error messages give line numbers only, so clinical text never reaches a log.
+    Error messages give line numbers only, never the contents of a record.
     """
     path = Path(path)
     root = path.resolve().parent
@@ -50,8 +52,11 @@ def read_manifest(path, training):
 
 
 def read_image(path):
-    with Image.open(path) as image:
-        return image.convert("RGB")
+    try:
+        with Image.open(path, formats=IMAGE_FORMATS) as image:
+            return image.convert("RGB")
+    except (OSError, SyntaxError):
+        raise ValueError("An image could not be decoded; its path is withheld") from None
 
 
 def _system_turn(prompt):

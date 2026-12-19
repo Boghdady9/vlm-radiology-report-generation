@@ -7,6 +7,9 @@ from pathlib import Path
 from vlm_rrg.config import ConfigError, load_config, require_resolved, warnings_for
 
 
+REPOSITORY = Path(__file__).resolve().parents[1]
+
+
 def base_parser(description):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--config", type=Path, required=True)
@@ -19,6 +22,8 @@ def base_parser(description):
 
 
 def resolved_config(parser, args, sections):
+    if args.output.resolve().is_relative_to(REPOSITORY):
+        parser.error("--output must be outside the repository, so results cannot be committed by accident")
     try:
         cfg = load_config(args.config, args.overrides)
         require_resolved(cfg, sections)

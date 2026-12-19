@@ -44,9 +44,14 @@ def fake_processor():
     return processor
 
 
-def fake_model(quant_type="nf4"):
+class Linear4bit:
+    def __init__(self, quant_type):
+        self.weight = types.SimpleNamespace(quant_type=quant_type)
+
+
+def fake_model(quant_types=("nf4",)):
     model = mock.Mock()
-    model.config.quantization_config = {"bnb_4bit_quant_type": quant_type}
+    model.modules.return_value = [object(), *map(Linear4bit, quant_types)]
     model.generate.return_value = np.array([[1, 2, 3]])
     parameter = types.SimpleNamespace(requires_grad=True, numel=lambda: 5)
     frozen = types.SimpleNamespace(requires_grad=False, numel=lambda: 99)
@@ -65,7 +70,9 @@ def fake_gpu_stack(model, processor, cuda=True):
     torch, trl = mock.MagicMock(), mock.MagicMock()
     torch.cuda.is_available.return_value = cuda
     transformers = types.SimpleNamespace(set_seed=mock.Mock(), TrainerCallback=object)
-    modules = {"torch": torch, "transformers": transformers, "trl": trl,
+    peft = mock.MagicMock()
+    peft.PeftModel.from_pretrained.return_value = model
+    modules = {"peft": peft, "torch": torch, "transformers": transformers, "trl": trl,
                "unsloth": unsloth, "unsloth.trainer": unsloth.trainer}
     with mock.patch.dict("sys.modules", modules):
-        yield types.SimpleNamespace(torch=torch, transformers=transformers, trl=trl, unsloth=unsloth)
+        yield types.SimpleNamespace(peft=peft, torch=torch, transformers=transformers, trl=trl, unsloth=unsloth)

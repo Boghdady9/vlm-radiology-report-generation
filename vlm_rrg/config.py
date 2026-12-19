@@ -39,7 +39,7 @@ SCHEMA = {
 OPTIONAL = {"model": {"revision"}, "prompt": {"system"}}
 DESCRIPTIVE = {"experiment", "provenance", "overrides"}
 TRAINING_SECTIONS = ("model", "prompt", "lora", "training")
-INFERENCE_SECTIONS = ("prompt", "decoding")
+INFERENCE_SECTIONS = ("model", "prompt", "decoding")
 
 
 class ConfigError(ValueError):
@@ -81,6 +81,16 @@ def _check_structure(cfg):
                 raise ConfigError(f"{section}.{key} must be {kind}, got {value!r}")
 
 
+def _parse_value(section, key, raw):
+    """Keep text settings as typed, so a numeric revision stays text."""
+    if SCHEMA[section].get(key, TEXT) == TEXT and raw != "null":
+        return raw
+    try:
+        return yaml.safe_load(raw)
+    except yaml.YAMLError as error:
+        raise ConfigError(f"Cannot read the value of {section}.{key}") from error
+
+
 def _apply_overrides(cfg, overrides):
     updated = copy.deepcopy(cfg)
     applied = dict(updated.get("overrides") or {})
@@ -90,7 +100,7 @@ def _apply_overrides(cfg, overrides):
         allowed = set(SCHEMA.get(section, {})) | OPTIONAL.get(section, set())
         if not separator or not dot or key not in allowed:
             raise ConfigError(f"Cannot override {item!r}; use section.key=value")
-        value = yaml.safe_load(raw)
+        value = _parse_value(section, key, raw)
         updated[section] = {**updated[section], key: value}
         applied[path] = value
     return {**updated, "overrides": applied} if applied else updated
@@ -99,7 +109,10 @@ def _apply_overrides(cfg, overrides):
 def load_config(path, overrides=()):
     """Read a YAML file, check its structure and apply explicit overrides."""
     with open(path, encoding="utf-8") as stream:
-        cfg = yaml.safe_load(stream)
+        try:
+            cfg = yaml.safe_load(stream)
+        except yaml.YAMLError as error:
+            raise ConfigError(f"{path} is not valid YAML") from error
     _check_structure(cfg)
     updated = _apply_overrides(cfg, overrides)
     _check_structure(updated)

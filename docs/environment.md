@@ -13,4 +13,4 @@ The surviving run is Stage 2, Qwen2-VL-7B on IU X-Ray. The environment of the ot
 
 The pins resolve together for Linux and Python 3.11. They have not been installed or run on a GPU yet.
 
-Downloading the base models requires access to Hugging Face. If a model asks for authentication, run `huggingface-cli login`. The code never reads or stores a token, and it never uploads anything.
+Downloading the base models requires access to Hugging Face. If a model asks for authentication, run `huggingface-cli login`. This code does not handle tokens itself and calls no upload function. The Hugging Face libraries read the token you saved. Set `HF_HUB_DISABLE_TELEMETRY=1` to turn off their usage statistics.

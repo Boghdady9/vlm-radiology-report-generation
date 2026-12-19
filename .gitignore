@@ -18,6 +18,14 @@
 *.jpg
 *.jpeg
 *.webp
+*.tif
+*.tiff
+*.bmp
+*.gif
+*.npy
+*.npz
+*.h5
+*.model
 *.ipynb
 *.log
 *.partial
@@ -28,6 +36,7 @@
 data/*
 !data/README.md
 local/
+run/
 runs/
 outputs/
 checkpoints/

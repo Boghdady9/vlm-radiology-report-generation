@@ -1,19 +1,20 @@
-"""Load 4-bit vision-language models and attach LoRA adapters with Unsloth."""
+"""Load 4-bit vision-language models and attach LoRA adapters."""
 
+import json
 import re
 
 
-def _quantization(model):
-    settings = getattr(model.config, "quantization_config", None)
-    settings = settings.to_dict() if hasattr(settings, "to_dict") else settings
-    return settings if isinstance(settings, dict) else {}
+def _require_nf4(model):
+    """Inspect the layers: Unsloth writes "nf4" into the model config regardless."""
+    layers = [m for m in model.modules() if type(m).__name__ == "Linear4bit"]
+    if not layers or any(getattr(m.weight, "quant_type", None) != "nf4" for m in layers):
+        raise RuntimeError("The loaded model is not NF4-quantized")
 
 
 def load_model(name, seed, revision=None):
-    """Load a base checkpoint or a saved adapter in 4-bit NF4.
+    """Load a base checkpoint in 4-bit NF4 by its exact name.
 
-    use_exact_model_name matters: Unsloth otherwise maps a plain "-bnb-4bit"
-    checkpoint to its "-unsloth-bnb-4bit" variant, which quantizes fewer layers.
+    Unsloth otherwise maps a general model name to a 4-bit variant of its choice.
     """
     import torch
     from transformers import set_seed
@@ -23,15 +24,14 @@ def load_model(name, seed, revision=None):
         raise RuntimeError("An NVIDIA CUDA GPU is required")
     set_seed(seed)
     model, processor = FastVisionModel.from_pretrained(
-        str(name), load_in_4bit=True, use_gradient_checkpointing="unsloth",
+        name, load_in_4bit=True, use_gradient_checkpointing="unsloth",
         use_exact_model_name=True, revision=revision)
-    if _quantization(model).get("bnb_4bit_quant_type") != "nf4":
-        raise RuntimeError("The loaded model is not NF4-quantized")
+    _require_nf4(model)
     return model, processor
 
 
 def add_lora(model, lora, seed):
-    """Attach adapters. With 'auto', Unsloth selects attention and MLP layers in
+    """Attach new adapters. With 'auto', Unsloth selects attention and MLP layers in
     both the vision and language parts; with a list, PEFT matches module names."""
     from unsloth import FastVisionModel
 
@@ -40,6 +40,30 @@ def add_lora(model, lora, seed):
         model, random_state=seed, loftq_config=None, finetune_vision_layers=True,
         finetune_language_layers=True, finetune_attention_modules=True,
         finetune_mlp_modules=True, **settings)
+
+
+def check_adapter(directory, base_name):
+    """Fail early if the directory is not an adapter for this base checkpoint."""
+    path = directory / "adapter_config.json"
+    if not path.is_file():
+        raise ValueError("Expected a local PEFT adapter directory")
+    trained_on = json.loads(path.read_text(encoding="utf-8")).get("base_model_name_or_path") or ""
+    if trained_on.lower() != base_name.lower():
+        raise ValueError(f"The adapter was trained on {trained_on!r}, but the configuration names {base_name!r}")
+
+
+def load_adapter(directory, model_settings, seed):
+    """Load the base checkpoint, then the adapter.
+
+    Loading the adapter path through Unsloth would ignore the pinned revision.
+    """
+    from peft import PeftModel
+    from unsloth import FastVisionModel
+
+    model, processor = load_model(model_settings["name"], seed, model_settings.get("revision"))
+    model = PeftModel.from_pretrained(model, str(directory))
+    FastVisionModel.for_inference(model)
+    return model, processor
 
 
 def adapted_parts(model):
