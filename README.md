@@ -1,62 +1,68 @@
 # Radiology report generation with vision-language models
 
-Fine-tune a Qwen2-VL vision adapter on local images and reports, then generate text from images alone. This research code is intended for experiments, not clinical use.
+Fine-tune Qwen2-VL, Qwen2.5-VL and Llama 3.2 Vision on radiology images and their reports, then generate a report from an image alone. Training uses QLoRA: the base model is frozen in 4-bit NF4 and only small LoRA adapters are trained.
 
-## What this release covers
+This is research code. It is not a medical device and must not be used for clinical decisions.
 
-The ten-epoch recipe loads **Qwen2-VL-7B-Instruct** in 4-bit NF4. It trains rank-16 LoRA adapters with alpha 16 on the query, key and value projections. The seed is 3407. The notebook filename referred to 2B, but its model-loading call specified 7B. The executable call is the source of this configuration.
+## What is included
 
-The scripts preserve the recorded training and inference prompt order, gradient accumulation, precision selection and generation parameters. Local CSV manifests replace the original dataset loader. Images are decoded as RGB without an explicit resize. Generation passes 128 new tokens as the limit, temperature 1.5 and min-p 0.1. The model generation configuration controls sampling, as in the source notebook.
+| | Status |
+| --- | --- |
+| Training and generation code | Included. Tested on CPU with synthetic data and stand-ins for the GPU libraries |
+| Recipes for 20 experiments in three stages | Included in [configs/](configs). Settings with no surviving record are left empty |
+| A real GPU run of this code | **Not done yet** |
+| Evaluation code and results | Not included. They are still being verified |
+| GPT-2 baseline | Not included. Its training settings and image encoder were not recorded |
+| Datasets, reports and model weights | Not distributed. See [data/README.md](data/README.md) |
 
-This is a partial implementation. No dataset split, benchmark row or GPU reproduction is claimed. Other training variants and quantitative evaluation are outside this release. No pretrained adapters, medical records or example patient images are distributed.
+## Quick start
 
-## Local setup
-
-Run commands from the repository root. Use an isolated Python 3.11 environment. For the CPU tests and manifest checks only, install the following packages.
+Check the code on any machine, without a GPU:
 
 ```bash
-python -m pip install PyYAML Pillow numpy
-python -m unittest -v
+python -m pip install -r requirements-dev.txt
+python -m unittest discover -t . -s tests
 ```
 
-Training and inference require an NVIDIA CUDA environment and access to the base model. Use a separate environment for the research stack.
+Training and generation need Linux, Python 3.11 and an NVIDIA GPU. See [docs/environment.md](docs/environment.md).
 
 ```bash
 python -m pip install -r requirements.txt
-python -m pip check
+
+CFG=configs/stage_2/qwen2_vl_7b_iu_xray.yaml
+DATA=/path/to/private/data     # train.csv and test.csv, described in data/README.md
+RUN=/path/to/private/run       # must not exist yet
+
+python -m train.finetune --config $CFG --manifest $DATA/train.csv --output $RUN
+python -m infer.generate --config $RUN/config.yaml --manifest $DATA/test.csv \
+  --adapter $RUN/adapter --output $RUN/generated_reports.csv
 ```
 
-The first three dependency pins are recorded versions. The remaining pins are proposed for reconstruction. The full GPU environment has not been tested. Review historical dependencies before running them in an isolated environment. The CPU tests use synthetic inputs and a mock generator.
+Add `--check` to either command to validate the configuration and images without loading a model.
 
-## Prepare the inputs
+## Missing settings
 
-Keep all data and outputs in a private directory outside this checkout. Supply two UTF-8 CSV files. Use exactly these columns in order.
-
-| File | Header | Contents |
-| --- | --- | --- |
-| train.csv | `study_id,image,report` | One training image and its target text per row |
-| test.csv | `study_id,image` | One image per study, without reference text |
-
-Use unique study IDs and paths to local PNG or JPEG files relative to the CSV directory. Quote fields containing commas or line breaks. Split studies before training and prevent patient overlap. The loader validates individual manifests. It does not infer splits, choose among multiple views or convert DICOM files.
-
-Obtain each dataset from its provider under the applicable terms. [MIMIC-CXR](https://physionet.org/content/mimic-cxr/2.1.0/) requires credentialed access. Keep restricted data and derivatives in the authorized environment, including mixed datasets, checkpoints, generated text and logs. Do not include clinical material in issues or pull requests.
-
-## Train and generate
-
-Set the two paths for your environment. Use a fresh training output directory and a new prediction filename.
+Some settings of the original experiments were never recorded. They are `null` in the recipes, and a run stops until you choose a value:
 
 ```bash
-CFG=configs/qwen2_vl_7b_10epochs.yaml
-DATA=/absolute/path/to/private/data
-RUN=/absolute/path/to/private/run
-
-python -m train.finetune --config "$CFG" --manifest "$DATA/train.csv" --output "$RUN" --check
-python -m infer.generate --config "$CFG" --manifest "$DATA/test.csv" \
-  --adapter "$RUN/adapter" --output "$RUN/generated_reports.csv" --check
-
-python -m train.finetune --config "$CFG" --manifest "$DATA/train.csv" --output "$RUN"
-python -m infer.generate --config "$RUN/config.yaml" --manifest "$DATA/test.csv" \
-  --adapter "$RUN/adapter" --output "$RUN/generated_reports.csv"
+python -m train.finetune --config configs/stage_1/qwen2_vl_2b_roco.yaml \
+  --set training.per_device_train_batch_size=1 --set training.gradient_accumulation_steps=64 ...
 ```
 
-The checks read the configuration and verify images without loading the adapter or downloading weights. Training saves the adapter, processor, configuration and most recent checkpoint. Inference writes `study_id,report` in manifest order. If generation is interrupted, the CSV may be incomplete. Check row counts and IDs before any downstream analysis.
+The values you supply are saved with the run, so they are not mistaken for the original ones. [docs/training.md](docs/training.md) lists what is known for each stage.
+
+## Layout
+
+```
+configs/    one recipe per experiment, grouped by stage
+train/      training command
+infer/      generation command
+vlm_rrg/    shared code: configuration, data, models, training, generation
+data/       input format and dataset access (no data)
+docs/       environment, training and reproduction notes
+tests/      CPU tests on synthetic data
+```
+
+## License
+
+The code is under the [MIT License](LICENSE). Base models and datasets have their own terms.

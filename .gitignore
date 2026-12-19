@@ -20,10 +20,13 @@
 *.webp
 *.ipynb
 *.log
+*.partial
+.coverage
 *.zip
 *.tar*
 *.gz
-data/
+data/*
+!data/README.md
 local/
 runs/
 outputs/

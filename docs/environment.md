@@ -1,0 +1,16 @@
+# Environment
+
+| Item | Value | Basis |
+| --- | --- | --- |
+| Unsloth | 2025.3.19 | Printed by the surviving training run |
+| Transformers | 4.51.1 | Printed by the surviving training run |
+| PyTorch | 2.6.0, CUDA 12.4 | Printed by the surviving training run |
+| xFormers | 0.0.29.post3 | Printed by the surviving training run |
+| GPU | One NVIDIA RTX 6000 Ada, 48 GB | Printed by the surviving training run |
+| All other pins in `requirements.txt` | | Chosen to be compatible, not recorded |
+
+The surviving run is Stage 2, Qwen2-VL-7B on IU X-Ray. The environment of the other runs is unknown.
+
+The pins resolve together for Linux and Python 3.11. They have not been installed or run on a GPU yet.
+
+Downloading the base models requires access to Hugging Face. If a model asks for authentication, run `huggingface-cli login`. The code never reads or stores a token, and it never uploads anything.
