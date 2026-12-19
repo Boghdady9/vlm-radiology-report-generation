@@ -10,7 +10,7 @@ This is research code. It is not a medical device and must not be used for clini
 | --- | --- |
 | Training and generation code | Included. Tested on CPU with synthetic data and stand-ins for the GPU libraries |
 | Recipes for 20 experiments in three stages | Included in [configs/](configs). Settings with no surviving record are left empty |
-| A real GPU run of this code | **Not done yet** |
+| Original experiments | Run on NVIDIA RTX 6000 Ada and A100 GPUs, with the notebooks this code is based on |
 | Evaluation code and results | Not included. They are still being verified |
 | GPT-2 baseline | Not included. Its training settings and image encoder were not recorded |
 | Datasets, reports and model weights | Not distributed. See [data/README.md](data/README.md) |
