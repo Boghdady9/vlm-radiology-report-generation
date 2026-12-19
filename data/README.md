@@ -25,7 +25,7 @@ Put two UTF-8 CSV files next to the images, in a private directory outside this 
 
 ## Splits
 
-The original train and test lists are not published. The surviving records identify test studies only by row number, not by the provider's study IDs. Scores from a new split are not directly comparable with the original experiments.
+The original train and test lists are not published. The surviving records identify test studies only by row number, not by the provider's study IDs. You need to make your own split.
 
 ## Restricted data
 
