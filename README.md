@@ -12,7 +12,6 @@ Training uses QLoRA: the base model is frozen in 4-bit NF4 and only small LoRA a
 
 | | |
 | --- | --- |
-| Models | Qwen2-VL (2B and 7B), Qwen2.5-VL (7B), Llama 3.2 Vision (11B) |
 | Datasets | IU X-Ray, MIMIC-CXR, ROCO, and a merged set of X-ray, CT and MRI images |
 | Experiments | 20 recipes in three stages, in [configs/](configs) |
 | Libraries | Unsloth, TRL, Transformers, PEFT |
